@@ -2,8 +2,6 @@
 
 **The review before the review.** A Claude Code skill that self-reviews your work-in-progress *before* you ask a human — against a profile of what reviewers have historically flagged in **your** work, not a generic checklist.
 
-External reviewers are Batman. Run Robin first.
-
 ## Why
 
 Three habits burn most of the review cycle time on any team:
