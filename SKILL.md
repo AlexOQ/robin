@@ -66,13 +66,19 @@ territories:
 blast_radius: [<categories from Q4>]
 one_pass_looks_like: |
   <free text from Q5>
-checks:              # generalized from Q3; --learn appends here
-  - id: <kebab-slug>
-    source: "<review URL or 'interview'>"
-    added: <YYYY-MM-DD>
-    check: "<one testable sentence: what to look for in a diff and what failing looks like>"
+check_schema: families
+checks:              # families of checks; --learn adds instances, not top-level entries
+  - family: <kebab-slug>
+    rule: "<the imperative Robin applies every run — one or two sentences, no war stories>"
+    instances:       # the evidence behind the rule; read only when this family HITs
+      - id: <kebab-slug>
+        source: "<review URL or 'interview'>"
+        added: <YYYY-MM-DD>
+        check: "<the concrete case, kept verbatim: what happened, where, and what would have caught it>"
 size_gate: 400       # changed lines before Robin suggests splitting; author-tunable
 ```
+
+**Why two levels.** The `rule` lines are what Robin reads on every run and are what must stay short. The `instances` are what make a HIT worth reading — the specific failure, with its specific distance and shape ("once 39 lines away", "four successive sweeps each felt complete"). Flattening those into one generic sentence per family produces exactly the checklist nobody reads, so they are indexed rather than merged away. A profile with 9 families and 46 instances costs ~700 tokens per run instead of ~6,700.
 
 Rules for mining Q3 into `checks`:
 - One check per *class* of mistake, not per instance. Dedupe aggressively.
@@ -108,7 +114,9 @@ Verdicts per claim: **VERIFIED** / **MISMATCH** (say exactly what differs) / **U
 
 ### Stage 2 — Personal checks
 
-Run every entry in `profile.checks` against the diff. For each: **PASS** / **HIT** (quote the offending hunk, `file:line`) / **N/A** (check doesn't apply to this change type — say why in half a line).
+Run every **family** `rule` in `profile.checks` against the diff. For each: **PASS** / **HIT** (quote the offending hunk, `file:line`) / **N/A** (rule doesn't apply to this change type — say why in half a line).
+
+On a HIT, and only then, read that family's `instances` and name the one closest to what you found — the concrete precedent is what makes the finding actionable, and a HIT that cannot be tied to any instance is worth saying so, because it is a new shape for `--learn` to record.
 
 Then the blast-radius tier: for each `blast_radius` category the diff touches, require the matching `done_means` evidence (e.g. touching production config ⇒ the dry-run/plan output must exist before review is requested).
 
@@ -153,8 +161,10 @@ Input: an external review the author just received (URL → fetch via `gh api`; 
 
 1. Extract each finding that requested a change.
 2. Generalize instance → class, same rules as the interview's Q3.
-3. Dedupe against existing `checks` (same class = same check; update `source` to the newest instance instead of duplicating).
-4. Append genuinely new checks with today's date. Print the delta.
-5. If the profile grows past ~15 checks, propose merging the overlapping ones — a checklist nobody reads is worse than a short one that bites.
+3. Place each into an existing **family** — the test is whether a HIT on it would produce the same fix as a HIT on that family's rule. Same fix means same family.
+4. Append it as an `instance` under that family with today's date. If it genuinely matches no family, open a new one with a rule derived from it.
+5. **Consolidation pass, at the end of every `--learn` that added an instance:** re-derive the `rule` of each family that gained one, from all its members. Rewrite one family, never the whole profile. If a family passes ~8 instances, look for a split along the line where the fixes diverge.
+
+Never trim by age. In practice every check is added within days of the loop being pointed at a repo, so `added` tracks which repo you last reviewed, not what you have learned — dropping the oldest deletes the territory you have exercised *least*. Trim on a fire record if one exists, never on the calendar.
 
 This is the loop that makes Robin worth keeping: every external review that catches something teaches the profile to catch it first next time.
